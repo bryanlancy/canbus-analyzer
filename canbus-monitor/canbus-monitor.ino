@@ -10,6 +10,7 @@ mcp2515_can CAN(SPI_CS_PIN); // Set CS pin
 void setup()
 {
     Serial.begin(115200);
+    // Don't move on until serial connection is made
     while (!Serial)
     {
     }
