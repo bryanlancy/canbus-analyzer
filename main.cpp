@@ -6,5 +6,6 @@
 
 int main(int, char **)
 {
+    // Init serial_manager and find target device
     sm::Serial_Manager serial_manager(SERIALIDX_MIN, SERIALIDX_MAX, SEARCHTIME_SEC_MAX, "CAN init ok!");
 }
