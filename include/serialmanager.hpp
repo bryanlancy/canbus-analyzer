@@ -20,8 +20,8 @@ namespace sm
         int serial_port;
 
         Serial_Manager(int p_min, int p_max, int s_max, std::string tdm);
-        void close_connection();
         void listen_connection();
+        void close_connection();
 
     private:
         // Minimum index when searching for devices, format for device path: "'/dev/ACM' + index".

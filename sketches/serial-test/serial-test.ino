@@ -1,7 +1,19 @@
 #define MAX_OUTPUT 255
 
-void setup()
-{
+void printBinWithLeading(Print &out, unsigned int n) {
+  for (byte i = sizeof(n) * 8 - 1; i--;) {
+    if (i < 8) {
+      out.print(bitRead(n, i));
+    }
+    // out.println(sizeof(n) * 8 - 1);
+
+    if (i == 0) {
+      break;
+    }
+  }
+}
+
+void setup() {
   Serial.begin(115200);
   // Don't move on until serial connection is made
   while (!Serial) {}
@@ -10,16 +22,24 @@ void setup()
 }
 
 void loop() {
-
+  static byte val = 16;
   static int j = 0;
-  if(j < MAX_OUTPUT){
-  for (int i = 0; i <= MAX_OUTPUT; i++) {
-    Serial.print(j);
-    Serial.print(" - ");
-    Serial.println(j, BIN);
-    j++;
-    delay(100);
-  }
-  Serial.println("close");
+  if (j < MAX_OUTPUT) {
+    for (int i = 0; i <= MAX_OUTPUT; i++) {
+      if (j < 100) Serial.print('0');
+      if (j < 10) Serial.print('0');
+      Serial.print(j);
+      // Serial.println(j, BIN);
+      j++;
+
+      printBinWithLeading(Serial, j);
+
+
+      Serial.println();
+      delay(100);
+    }
+    Serial.println("close");
+  } else {
+    Serial.println("close");
   }
 }

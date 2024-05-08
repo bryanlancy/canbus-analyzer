@@ -47,6 +47,33 @@ namespace sm
     // Listen to serial connection if target device has been found
     void Serial_Manager::listen_connection()
     {
+        if (serial_port < 0)
+        {
+            return;
+        }
+
+        std::cout << "Listening to connection...\n";
+
+        while (true)
+        {
+
+            // Allocate memory for read buffer
+            char read_buf[12];
+
+            int n = read(serial_port, &read_buf, sizeof(read_buf));
+            if (n < 0)
+            {
+                printf("Error reading: %s", strerror(errno));
+                // return;
+            }
+            else
+            {
+                std::cout << "Message Received:" << read_buf << "\n";
+            }
+        }
+
+        // Convert response buffer to string
+        // std::string read_string(read_buf, target_device_message.length());
     }
 
     // ----- Private Methods --------------------------
@@ -104,7 +131,7 @@ namespace sm
                 struct termios tty;
                 if (tcgetattr(serial_port, &tty) != 0)
                 {
-                    // printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
+                    printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
                     cycle_ports(idxSerialPortIndex);
 
                     //? Slight delay to allow arduino startup
@@ -116,7 +143,7 @@ namespace sm
                 // Save tty settings, also checking for error
                 if (tcsetattr(serial_port, TCSANOW, &tty) != 0)
                 {
-                    // printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
+                    printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
                 }
 
                 // Allocate memory for read buffer
@@ -125,7 +152,7 @@ namespace sm
                 int n = read(serial_port, &read_buf, sizeof(read_buf));
                 if (n < 0)
                 {
-                    // printf("Error reading: %s", strerror(errno));
+                    printf("Error reading: %s", strerror(errno));
                     // return 1;
                 }
 
