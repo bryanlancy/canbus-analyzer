@@ -1,4 +1,3 @@
 {
-    "sketch": "canbus-monitor.ino",
     "board": "arduino:avr:uno"
 }

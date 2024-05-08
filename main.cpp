@@ -1,0 +1,10 @@
+#include "include/serialmanager.hpp"
+
+#define SERIALIDX_MIN 0
+#define SERIALIDX_MAX 5
+#define SEARCHTIME_SEC_MAX 30
+
+int main(int, char **)
+{
+    sm::Serial_Manager serial_manager(SERIALIDX_MIN, SERIALIDX_MAX, SEARCHTIME_SEC_MAX, "CAN init ok!");
+}
