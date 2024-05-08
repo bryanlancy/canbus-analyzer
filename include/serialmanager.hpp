@@ -21,6 +21,7 @@ namespace sm
 
         Serial_Manager(int p_min, int p_max, int s_max, std::string tdm);
         void close_connection();
+        void listen_connection();
 
     private:
         // Minimum index when searching for devices, format for device path: "'/dev/ACM' + index".
@@ -29,12 +30,12 @@ namespace sm
         int serial_idx_max;
         // Maximum amount of time (in seconds) to search for the target device.
         int search_time_max_seconds;
-
         // Path to device.
         char strSerialPort[0xFF];
 
         void config_serial(termios &trm);
         void find_target_device_port(std::string target_device_message);
+        // TODO Remove function
         void cycle_ports(int &idx);
     };
 }

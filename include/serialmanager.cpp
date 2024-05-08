@@ -12,6 +12,8 @@
 
 namespace sm
 {
+    // Constructor
+
     // Create a new Serial manager and search for the target device
     //
     // Searches for devices at the path with the following format:
@@ -32,11 +34,21 @@ namespace sm
         find_target_device_port(tdm);
     };
 
+    // ----- Public Methods ---------------------------
+
     // Close serial connection.
     void Serial_Manager::close_connection()
     {
         close(serial_port);
     };
+
+    // TODO Save received data to log file
+    // Listen to serial connection if target device has been found
+    void Serial_Manager::listen_connection()
+    {
+    }
+
+    // ----- Private Methods --------------------------
 
     // Configure tty for serial communication
     void Serial_Manager::config_serial(termios &tty)
@@ -118,9 +130,9 @@ namespace sm
 
                 // Convert response buffer to string
                 std::string read_string(read_buf, target_device_message.length());
+                // If expected message is not received from device
                 if (!target_device_message.compare(read_string) == 0)
                 {
-                    // If confirmed to be Arduino set port_found
                     serial_port = -1;
                 }
             }
@@ -140,6 +152,7 @@ namespace sm
         }
     };
 
+    // TODO Remove function, move cycling to end of search loop
     // Cycle to next path to search for device
     void Serial_Manager::cycle_ports(int &idx)
     {
