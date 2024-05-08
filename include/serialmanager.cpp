@@ -43,6 +43,7 @@ namespace sm
     };
 
     // TODO Save received data to log file
+    // TODO Listen for keyboard input for clean exit
     // Listen to serial connection if target device has been found
     void Serial_Manager::listen_connection()
     {
