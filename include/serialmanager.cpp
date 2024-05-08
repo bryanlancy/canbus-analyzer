@@ -107,7 +107,7 @@ namespace sm
                 }
 
                 // Allocate memory for read buffer
-                char read_buf[256];
+                char read_buf[target_device_message.length()];
 
                 int n = read(serial_port, &read_buf, sizeof(read_buf));
                 if (n < 0)
