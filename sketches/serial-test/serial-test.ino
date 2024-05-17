@@ -1,5 +1,6 @@
 #define MAX_OUTPUT 255
-#define DELAY_MS 5
+#define START_DELAY_MS 1000
+#define LOOP_DELAY_MS 0
 #define CANCEL_REPEAT 10
 
 
@@ -27,6 +28,8 @@ void setup() {
   while (!Serial) {}
 
   Serial.println(F("CAN init ok!"));
+  // Delay to allow connection to be properly made
+  delay(START_DELAY_MS);
 }
 
 void loop() {
@@ -50,11 +53,11 @@ void loop() {
       printToSerial(number10 + number2);
 
       j++;
-      delay(DELAY_MS);
+      // delay(LOOP_DELAY_MS);
     }
   } else if (cancel_sent_count < CANCEL_REPEAT) {
     printToSerial("9999999999");
-    delay(DELAY_MS);
+    // delay(LOOP_DELAY_MS);
     cancel_sent_count++;
   }
 }
