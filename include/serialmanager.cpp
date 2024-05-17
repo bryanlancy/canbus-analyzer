@@ -84,7 +84,8 @@ namespace sm
     // Listen to serial connection if target device has been found
     void Serial_Manager::listen_connection()
     {
-        std::cout << "Listening to connection...\n";
+        std::cout << "Listening to connection...\n\n";
+        logger << "Listening to connection...\n\n";
 
         // Continue to read connection while connection is open
         // A close request will set serial_port to -1 and break this loop
@@ -224,8 +225,8 @@ namespace sm
 
             if (serial_port >= 0)
             {
-                std::cout << "Target device found at '" << strSerialPort << "'\n";
-                logger << "Target device found at '" << strSerialPort << "'\n";
+                std::cout << "\nTarget device found at '" << strSerialPort << "'\n";
+                logger << "\nTarget device found at '" << strSerialPort << "'\n";
                 current_connection_path = strSerialPort;
                 // allow serial connection to start before reading
                 sleep(2);
