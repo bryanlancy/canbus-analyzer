@@ -1,17 +1,25 @@
 #define MAX_OUTPUT 255
+#define DELAY_MS 5
+#define CANCEL_REPEAT 10
 
-void printBinWithLeading(Print &out, unsigned int n) {
+
+void addLeadingToBin(String &num_in_binary, unsigned int n, int length = 8) {
   for (byte i = sizeof(n) * 8 - 1; i--;) {
-    if (i < 8) {
-      out.print(bitRead(n, i));
-    }
-    // out.println(sizeof(n) * 8 - 1);
-
     if (i == 0) {
+      num_in_binary.concat(bitRead(n, i));
       break;
+    } else if (i < length) {
+      num_in_binary.concat(bitRead(n, i));
     }
   }
 }
+
+void printToSerial(String m) {
+  String m_start = "<<";
+  String m_end = ">>";
+  Serial.print(m_start + m + m_end);
+}
+
 
 void setup() {
   Serial.begin(115200);
@@ -22,24 +30,31 @@ void setup() {
 }
 
 void loop() {
-  static byte val = 16;
   static int j = 0;
+  static int cancel_sent_count = 0;
+
   if (j < MAX_OUTPUT) {
     for (int i = 0; i <= MAX_OUTPUT; i++) {
-      if (j < 100) Serial.print('0');
-      if (j < 10) Serial.print('0');
-      Serial.print(j);
-      // Serial.println(j, BIN);
+      String number10 = "";  // Number represented in base 10
+      String number2 = "";   // Number represented in binary
+
+      // Add leading 0s to base 10, max is 255 so all should be 3 characters
+      if (j < 100) number10.concat(0);
+      if (j < 10) number10.concat(0);
+      number10.concat(j);
+
+      // Add leading 0s to binary, max is 255 so all should be 7 characters
+      addLeadingToBin(number2, j, 7);
+
+
+      printToSerial(number10 + number2);
+
       j++;
-
-      printBinWithLeading(Serial, j);
-
-
-      Serial.println();
-      delay(100);
+      delay(DELAY_MS);
     }
-    Serial.println("close");
-  } else {
-    Serial.println("close");
+  } else if (cancel_sent_count < CANCEL_REPEAT) {
+    printToSerial("9999999999");
+    delay(DELAY_MS);
+    cancel_sent_count++;
   }
 }
