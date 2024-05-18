@@ -1,3 +1,5 @@
 {
-    "board": "arduino:avr:uno"
+    "board": "arduino:avr:uno",
+    "port": "/dev/ttyACM0",
+    "sketch": "sketches/serial-test/serial-test.ino"
 }
