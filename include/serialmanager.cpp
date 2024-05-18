@@ -53,6 +53,7 @@ namespace sm
         {
             previous_read_buf[i] = '1';
         }
+        previous_read_buf[serial_buffer_size] = 0;
 
         // Setup logger for logfile
         logger.open("log.txt", std::ios_base::app); // append instead of overwrite
@@ -67,7 +68,9 @@ namespace sm
         close(serial_port);
         current_connection_path = "";
         serial_port = -1; // Set to -1 to indicate no connection
-        logger << "\nConnection closed.\n";
+
+        std::cout << "\nConnection closed.\n\n";
+        logger << "\nConnection closed.\n\n";
     };
 
     bool Serial_Manager::has_connection()
@@ -79,7 +82,6 @@ namespace sm
         return true;
     };
 
-    // TODO Save received data to log file
     // TODO Listen for keyboard input for clean exit
     // Listen to serial connection if target device has been found
     void Serial_Manager::listen_connection()
@@ -336,7 +338,7 @@ namespace sm
         std::string message = "";
 
         // Save data to log file before any editing is done
-        logger << "- " << temp_buf << "\n";
+        logger << "- " << temp_buf;
 
         int i = 0;
         while (i < (temp_buffer_size))
