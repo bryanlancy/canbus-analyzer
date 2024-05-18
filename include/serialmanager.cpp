@@ -25,7 +25,7 @@ namespace sm
     // Create a new Serial manager and search for the target device
     //
     // Searches for devices at the path with the following format:
-    // '/dev/ACM#', where '#' is replaced with an integer
+    // '/dev/ACM#', where '#' is replaced with an integer between p_min and p_max
     //
     // Params
     // p_min - Minimum index when searching for devices
@@ -44,6 +44,7 @@ namespace sm
         message_end_char = '>';
         message_tag_char_count = 2;
         serial_buffer_size = 64;
+        buffer_read_index = 64; // init to 64 to account starting empty previus_read_buf
 
         close_message = "9999999999";
         previous_read_buf = new char[serial_buffer_size];
@@ -53,7 +54,6 @@ namespace sm
         {
             previous_read_buf[i] = '1';
         }
-        previous_read_buf[serial_buffer_size] = 0;
 
         // Setup logger for logfile
         logger.open("log.txt", std::ios_base::app); // append instead of overwrite
@@ -69,8 +69,8 @@ namespace sm
         current_connection_path = "";
         serial_port = -1; // Set to -1 to indicate no connection
 
-        std::cout << "\nConnection closed.\n\n";
-        logger << "\nConnection closed.\n\n";
+        std::cout << "Connection closed.\n\n";
+        logger << "Connection closed.\n\n";
     };
 
     bool Serial_Manager::has_connection()
@@ -113,6 +113,18 @@ namespace sm
     };
 
     // ----- Private Methods --------------------------
+
+    // Testing Only
+    std::string Serial_Manager::print_index_position(int index)
+    {
+        std::string spacer = "";
+        std::string text = "Index Position -->  ";
+        for (int i = 0; i < index - text.length(); i++)
+        {
+            spacer = spacer + " ";
+        }
+        return "  " + spacer + text + "|\n";
+    }
 
     // Configure tty for serial communication
     void Serial_Manager::config_serial(termios &tty)
@@ -271,7 +283,8 @@ namespace sm
             // If current char doesn't match target char and count is more than 0 indicates a partial tag
             else if (current_count > 0)
             {
-                std::cout << "Partial Found!\n";
+                std::cout << "Partial Found - Bad data!\n";
+                logger << "Partial Found - Bad data!\n";
                 return -1;
             }
 
@@ -294,7 +307,6 @@ namespace sm
             {
                 // If at end of buffer and current count is greater than 0
                 // partial tag found and rest of message might be in next buffer read
-                std::cout << "Partial Found!\n";
                 return -1;
             }
         }
@@ -324,6 +336,11 @@ namespace sm
         {
             return CLOSE_CONNECTION;
         }
+
+        // Set starting index for next read
+        // Subtract buffer size to account for multiple reads
+        buffer_read_index = end - serial_buffer_size;
+
         return SUCCESS_PROCESSING;
     };
 
@@ -337,24 +354,27 @@ namespace sm
         strcat(temp_buf, serial_buffer);
         std::string message = "";
 
+        // Debugging only
+        // logger << print_index_position(buffer_read_index);
+
         // Save data to log file before any editing is done
+        // std::cout << "- " << temp_buf;
         logger << "- " << temp_buf;
 
-        int i = 0;
+        int i = buffer_read_index;
         while (i < (temp_buffer_size))
         {
             int start_index = find_tag(temp_buf, temp_buffer_size, i, message_start_char, message_tag_char_count);
+
             // Could not find message start tag
             if (start_index == -1)
             {
-                // std::cout << "No opening tag found.\n";
                 continue;
             }
             int end_index = find_tag(temp_buf, temp_buffer_size, i, message_end_char, message_tag_char_count);
             // Could not find message end tag
             if (end_index == -1)
             {
-                // std::cout << "No closing tag found.\n";
                 continue;
             }
             // Process text between tags

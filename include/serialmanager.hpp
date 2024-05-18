@@ -44,6 +44,8 @@ namespace sm
         char message_end_char;
         // Number of consecutive characters to check for
         int message_tag_char_count;
+        // Index representing next buffer read position
+        int buffer_read_index;
         // If this message is received, it indicates a request from the device to close the connection
         const char *close_message;
         // Stores previous serial read to handle partial messages that might fall between reads
@@ -54,6 +56,7 @@ namespace sm
         // Path to device.
         char strSerialPort[0xFF];
 
+        std::string print_index_position(int index);
         void config_serial(termios &trm);
         void find_target_device_port(std::string target_device_message);
         // TODO Remove function
