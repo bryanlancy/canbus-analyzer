@@ -26,6 +26,8 @@ namespace sm
         void close_connection();
 
     private:
+        // Path to device.
+        char str_serial_port[0xFF];
         // Minimum index when searching for devices, format for device path: "'/dev/ACM' + index".
         int serial_idx_min;
         // Maximum index when searching for devices, format for device path: "'/dev/ACM' + index".
@@ -54,9 +56,6 @@ namespace sm
         char *previous_read_buf;
         // Used to right to logs
         std::ofstream logger;
-
-        // Path to device.
-        char str_serial_port[0xFF];
 
         std::string print_index_position(int index);
         void config_serial(termios &trm);

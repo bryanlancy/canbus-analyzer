@@ -164,7 +164,7 @@ namespace sm
             std::cout << attempt_status;
             logger << attempt_status;
 
-            int idxSerialPortIndex = serial_idx_min;
+            int serial_port_search_index = serial_idx_min;
             int start_time = std::time(nullptr); // Create timestamp at time of search start
 
             // Loop through ports to find target device
@@ -172,7 +172,7 @@ namespace sm
             {
 
                 // Format path to device
-                sprintf(str_serial_port, "/dev/ttyACM%d", idxSerialPortIndex);
+                sprintf(str_serial_port, "/dev/ttyACM%d", serial_port_search_index);
                 // Try to open connection at port
                 serial_port = open(str_serial_port, O_RDWR);
 
@@ -185,6 +185,8 @@ namespace sm
                     {
                         printf("Error %i from open: %s\n", errno, strerror(errno));
                     }
+                    cycle_ports(serial_port_search_index);
+                    continue;
                 }
 
                 // Device was found, open connection and check for target_message
@@ -195,7 +197,7 @@ namespace sm
                 if (tcgetattr(serial_port, &tty) != 0)
                 {
                     printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
-                    cycle_ports(idxSerialPortIndex);
+                    cycle_ports(serial_port_search_index);
 
                     //? Slight delay to allow arduino startup on retry, doesn't work
                     sleep(1);
@@ -224,7 +226,7 @@ namespace sm
                 if (!target_device_message.compare(read_string) == 0)
                 {
                     serial_port = -1;
-                    cycle_ports(idxSerialPortIndex);
+                    cycle_ports(serial_port_search_index);
                 }
             }
 
