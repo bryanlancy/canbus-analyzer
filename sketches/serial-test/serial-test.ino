@@ -27,7 +27,7 @@ void setup() {
   // Don't move on until serial connection is made
   while (!Serial) {}
 
-  Serial.println(F("CAN init ok!"));
+  Serial.print(F("CAN init ok!"));
   // Delay to allow connection to be properly made
   delay(START_DELAY_MS);
 }
