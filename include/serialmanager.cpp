@@ -18,6 +18,9 @@ enum message_status
     SUCCESS_PROCESSING
 };
 
+// TODO serial buffer break down on slow reads, related to current shitty process
+//  use the return from read (n), to create a buffer limit the amount read
+
 namespace sm
 {
     // Constructor
@@ -44,8 +47,8 @@ namespace sm
         message_start_char = '<';
         message_end_char = '>';
         message_tag_char_count = 2;
-        serial_buffer_size = 64;
-        buffer_read_index = 64; // init to 64 to account starting empty previus_read_buf
+        serial_buffer_size = 1024;
+        buffer_read_index = serial_buffer_size; // init to 64 to account starting empty previus_read_buf
 
         close_message = "9999999999";
         previous_read_buf = new char[serial_buffer_size];
@@ -57,7 +60,11 @@ namespace sm
         }
 
         // Setup logger for logfile
-        logger.open("log.txt", std::ios_base::app); // append instead of overwrite
+        char log_filename[50];
+        time_t now;
+        std::time(&now);
+        strftime(log_filename, 50, "../logs/%m-%d-%Y %T.txt", localtime(&now));
+        logger.open(log_filename, std::ios_base::app); // append instead of overwrite
         find_target_device_port(tdm);
     };
 
@@ -99,6 +106,7 @@ namespace sm
 
             // Read incoming data
             int n = read(serial_port, &read_buf, serial_buffer_size);
+            std::cout << "Size: " << n << "\n";
             // Less than 0 indicates error reading
             if (n < 0)
             {
@@ -180,7 +188,7 @@ namespace sm
                     // Ignore this error, indicates no device found
                     if (errno != 2)
                     {
-                        printf("Error %i from open: %s\n", errno, strerror(errno));
+                        logger << "Error " << errno << " from open: " << strerror(errno) << "\n";
                     }
 
                     cycle_ports(serial_port_search_index);
@@ -194,8 +202,7 @@ namespace sm
                 // Config connection, must get attr first, and check for error
                 if (tcgetattr(serial_port, &tty) != 0)
                 {
-                    printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
-
+                    logger << "Error " << errno << " from tcgetattr: " << strerror(errno) << "\n";
                     cycle_ports(serial_port_search_index);
                     continue;
                 }
@@ -225,6 +232,7 @@ namespace sm
                 if (!target_device_message.compare(read_string) == 0)
                 {
                     std::cout << "\nDid not receive target message\n";
+                    std::cout << "Received: " << read_string << "\n";
                     close_connection();
                     cycle_ports(serial_port_search_index);
                 }
