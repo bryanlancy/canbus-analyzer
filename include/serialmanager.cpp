@@ -150,7 +150,6 @@ namespace sm
         cfsetspeed(&tty, B115200);
     };
 
-    // TODO Retries have never worked, find different method
     // Search for target device in range of paths
     void Serial_Manager::find_target_device_port(std::string target_device_message)
     {
@@ -257,7 +256,6 @@ namespace sm
         }
     };
 
-    // TODO Remove function, move cycling to end of search loop
     // Cycle to next path to search for device
     void Serial_Manager::cycle_ports(int &idx)
     {
