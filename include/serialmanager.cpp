@@ -83,7 +83,6 @@ namespace sm
         return true;
     };
 
-    // TODO Listen for keyboard input for clean exit
     // Listen to serial connection if target device has been found
     void Serial_Manager::listen_connection()
     {
