@@ -178,7 +178,7 @@ namespace sm
                 // serial_port than 0 indicates no device or error connecting
                 if (serial_port < 0)
                 {
-                    // Ignore this error, indicates no device found,
+                    // Ignore this error, indicates no device found
                     if (errno != 2)
                     {
                         printf("Error %i from open: %s\n", errno, strerror(errno));
@@ -225,7 +225,7 @@ namespace sm
                 // If expected message is not received from device,
                 if (!target_device_message.compare(read_string) == 0)
                 {
-                    std::cout << "Did not receive target message\n";
+                    std::cout << "\nDid not receive target message\n";
                     close_connection();
                     cycle_ports(serial_port_search_index);
                 }

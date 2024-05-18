@@ -17,10 +17,11 @@ namespace sm
     class Serial_Manager
     {
     public:
+        Serial_Manager(int p_min, int p_max, int s_max, int r_max, std::string tdm);
+
         // Port of current serial connection, -1 if no device
         int serial_port;
 
-        Serial_Manager(int p_min, int p_max, int s_max, int r_max, std::string tdm);
         void listen_connection();
         bool has_connection();
         void close_connection();
