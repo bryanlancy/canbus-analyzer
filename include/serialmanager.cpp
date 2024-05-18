@@ -172,9 +172,9 @@ namespace sm
             {
 
                 // Format path to device
-                sprintf(strSerialPort, "/dev/ttyACM%d", idxSerialPortIndex);
+                sprintf(str_serial_port, "/dev/ttyACM%d", idxSerialPortIndex);
                 // Try to open connection at port
-                serial_port = open(strSerialPort, O_RDWR);
+                serial_port = open(str_serial_port, O_RDWR);
 
                 // Check open result
                 // serial_port than 0 indicates no device or error connecting
@@ -237,9 +237,9 @@ namespace sm
 
             if (serial_port >= 0)
             {
-                std::cout << "\nTarget device found at '" << strSerialPort << "'\n";
-                logger << "\nTarget device found at '" << strSerialPort << "'\n";
-                current_connection_path = strSerialPort;
+                std::cout << "\nTarget device found at '" << str_serial_port << "'\n";
+                logger << "\nTarget device found at '" << str_serial_port << "'\n";
+                current_connection_path = str_serial_port;
                 // allow serial connection to start before reading
                 sleep(2);
                 return;
@@ -321,6 +321,7 @@ namespace sm
         strncpy(message, buffer + start_index, buffer_size);
         message[buffer_size] = 0;
         std::cout << "Message: " << message << "\n";
+        logger << "Message: " << message << "\n";
 
         // Clear message from buffer to avoid repeat reads of same message
         int start = start_index - message_tag_char_count;

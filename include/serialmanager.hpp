@@ -56,12 +56,11 @@ namespace sm
         std::ofstream logger;
 
         // Path to device.
-        char strSerialPort[0xFF];
+        char str_serial_port[0xFF];
 
         std::string print_index_position(int index);
         void config_serial(termios &trm);
         void find_target_device_port(std::string target_device_message);
-        // TODO Remove function
         void cycle_ports(int &idx);
         int find_tag(char *buffer, int buffer_size, int &i, char target, int target_count);
         int read_serial_buffer(char *serial_buffer);
