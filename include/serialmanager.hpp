@@ -34,6 +34,8 @@ namespace sm
         int search_time_max_seconds;
         // Maximum number of times to retry search for target device.
         int search_max_retries;
+        // Number of seconds to sleep to allow for serial connectino to start
+        int start_delay;
         // Path to current connection
         std::string current_connection_path;
         // Size of serial read buffer

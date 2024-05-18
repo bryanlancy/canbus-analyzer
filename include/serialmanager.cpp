@@ -40,6 +40,7 @@ namespace sm
         serial_idx_max = p_max;
         search_time_max_seconds = s_max;
         search_max_retries = r_max;
+        start_delay = 2;
         message_start_char = '<';
         message_end_char = '>';
         message_tag_char_count = 2;
@@ -172,62 +173,59 @@ namespace sm
 
                 // Format path to device
                 sprintf(strSerialPort, "/dev/ttyACM%d", idxSerialPortIndex);
-
                 // Try to open connection at port
                 serial_port = open(strSerialPort, O_RDWR);
 
-                // Check for errors
+                // Check open result
+                // serial_port than 0 indicates no device or error connecting
                 if (serial_port < 0)
                 {
-                    // errno == 2 means no device found, skip this error
+                    // Ignore this error, indicates no device found,
                     if (errno != 2)
                     {
                         printf("Error %i from open: %s\n", errno, strerror(errno));
                     }
                 }
-                // Device was found
-                else
+
+                // Device was found, open connection and check for target_message
+                sleep(start_delay); // Delay to allow connection to open
+                struct termios tty;
+
+                // Config connection, must get attr first
+                if (tcgetattr(serial_port, &tty) != 0)
                 {
-                    // If device was found read serial output
-                    struct termios tty;
-                    if (tcgetattr(serial_port, &tty) != 0)
-                    {
-                        printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
-                        cycle_ports(idxSerialPortIndex);
+                    printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
+                    cycle_ports(idxSerialPortIndex);
 
-                        //? Slight delay to allow arduino startup
-                        std::this_thread::sleep_until(std::chrono::system_clock::now() + std::chrono::milliseconds(1000));
-                        continue;
-                    }
-
-                    config_serial(tty);
-
-                    // Save tty settings, also checking for error
-                    if (tcsetattr(serial_port, TCSANOW, &tty) != 0)
-                    {
-                        printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
-                    }
-
-                    // Allocate memory for read buffer
-                    char read_buf[target_device_message.length()];
-
-                    int n = read(serial_port, &read_buf, sizeof(read_buf));
-                    if (n < 0)
-                    {
-                        printf("Error reading: %s", strerror(errno));
-                        // return 1;
-                    }
-
-                    // Convert response buffer to string
-                    std::string read_string(read_buf, target_device_message.length());
-                    // If expected message is not received from device
-                    if (!target_device_message.compare(read_string) == 0)
-                    {
-                        serial_port = -1;
-                    }
+                    //? Slight delay to allow arduino startup on retry, doesn't work
+                    sleep(1);
+                    continue;
+                }
+                // Apply custom config and save tty settings, and check for error
+                config_serial(tty);
+                if (tcsetattr(serial_port, TCSANOW, &tty) != 0)
+                {
+                    printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
                 }
 
-                cycle_ports(idxSerialPortIndex);
+                // Allocate memory for read buffer
+                char read_buf[target_device_message.length()];
+
+                int n = read(serial_port, &read_buf, sizeof(read_buf));
+                if (n < 0)
+                {
+                    printf("Error reading: %s", strerror(errno));
+                    // return 1;
+                }
+
+                // Convert response buffer to string
+                std::string read_string(read_buf, target_device_message.length());
+                // If expected message is not received from device
+                if (!target_device_message.compare(read_string) == 0)
+                {
+                    serial_port = -1;
+                    cycle_ports(idxSerialPortIndex);
+                }
             }
 
             // If max time is reached and device has still not been found
