@@ -100,11 +100,10 @@ namespace sm
 
             // Read incoming data
             int n = read(serial_port, &read_buf, serial_buffer_size);
-            // If there was an error reading
+            // Less than 0 indicates error reading
             if (n < 0)
             {
                 printf("Error reading: %s", strerror(errno));
-                // return;
             }
             else
             {
@@ -185,6 +184,7 @@ namespace sm
                     {
                         printf("Error %i from open: %s\n", errno, strerror(errno));
                     }
+
                     cycle_ports(serial_port_search_index);
                     continue;
                 }
@@ -193,39 +193,41 @@ namespace sm
                 sleep(start_delay); // Delay to allow connection to open
                 struct termios tty;
 
-                // Config connection, must get attr first
+                // Config connection, must get attr first, and check for error
                 if (tcgetattr(serial_port, &tty) != 0)
                 {
                     printf("Error %i from tcgetattr: %s\n", errno, strerror(errno));
-                    cycle_ports(serial_port_search_index);
 
-                    //? Slight delay to allow arduino startup on retry, doesn't work
-                    sleep(1);
+                    cycle_ports(serial_port_search_index);
                     continue;
                 }
+
                 // Apply custom config and save tty settings, and check for error
                 config_serial(tty);
                 if (tcsetattr(serial_port, TCSANOW, &tty) != 0)
                 {
                     printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
+                    cycle_ports(serial_port_search_index);
+                    continue;
                 }
 
                 // Allocate memory for read buffer
                 char read_buf[target_device_message.length()];
-
                 int n = read(serial_port, &read_buf, sizeof(read_buf));
+
+                // Less than 0 indicates error reading
                 if (n < 0)
                 {
                     printf("Error reading: %s", strerror(errno));
-                    // return 1;
                 }
 
                 // Convert response buffer to string
                 std::string read_string(read_buf, target_device_message.length());
-                // If expected message is not received from device
+                // If expected message is not received from device,
                 if (!target_device_message.compare(read_string) == 0)
                 {
-                    serial_port = -1;
+                    std::cout << "Did not receive target message\n";
+                    close_connection();
                     cycle_ports(serial_port_search_index);
                 }
             }
