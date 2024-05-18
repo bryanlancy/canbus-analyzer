@@ -50,7 +50,7 @@ void loop() {
       addLeadingToBin(number2, j, 7);
 
 
-      printToSerial(number10 + number2 + number10);
+      printToSerial(number10 + number2);
 
       j++;
       // delay(LOOP_DELAY_MS);
