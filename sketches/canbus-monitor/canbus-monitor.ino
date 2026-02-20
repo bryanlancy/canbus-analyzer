@@ -37,35 +37,29 @@ void loop() {
     return;
   }
 
-  char prbuf[32 + MAX_DATA_SIZE * 3];
+  // Standardized format: timestamp_ms,can_id_hex,frame_type,len,data_hex
+  // e.g. <<12345.678,00000123,00,8,01 02 03 04 05 06 07 08>>
+  char prbuf[32 + MAX_DATA_SIZE * 4];
   int i, n;
 
   unsigned long t = millis();
-  // read data, len: data length, buf: data buf
   CAN.readMsgBuf(&len, cdata);
 
   id = CAN.getCanId();
   type = (CAN.isExtendedFrame() << 0) | (CAN.isRemoteRequest() << 1);
-  /*
-     * MCP2515(or this driver) could not handle properly
-     * the data carried by remote frame
-     */
-
-  n = sprintf(prbuf, "%04lu.%03d ", t / 1000, int(t % 1000));
-  /* Displayed type:
-     *
-     * 0x00: standard data frame
-     * 0x02: extended data frame
-     * 0x30: standard remote frame
-     * 0x32: extended remote frame
-     */
+  /* type: 0x00 std data, 0x02 ext data, 0x30 std remote, 0x32 ext remote */
   static const byte type2[] = { 0x00, 0x02, 0x30, 0x32 };
-  n += sprintf(prbuf + n, "RX: [%08lX](%02X) ", (unsigned long)id, type2[type]);
 
-
+  n = sprintf(prbuf, "%04lu.%03d,%08lX,%02X,%d,",
+              (unsigned long)(t / 1000), (int)(t % 1000),
+              (unsigned long)id, type2[type], len);
   for (i = 0; i < len; i++) {
     n += sprintf(prbuf + n, "%02X ", cdata[i]);
   }
-  canbus_analyzer.print_to_serial(prbuf);
+  if (len > 0) {
+    prbuf[n - 1] = '\0';  // drop trailing space
+    n--;
+  }
+  canbus_analyzer.print_to_serial(String(prbuf));
 }
 // END FILE

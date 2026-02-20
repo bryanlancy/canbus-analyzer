@@ -60,7 +60,7 @@ void loop()
       canbus_analyzer.print_to_serial(number10 + "-" + number2);
 
       j++;
-      // delay(LOOP_DELAY_MS);
+      delay(LOOP_DELAY_MS);
     }
   }
   else if (cancel_sent_count < CANCEL_REPEAT)
