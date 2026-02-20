@@ -1,10 +1,11 @@
 #include <iostream>
-#include <fstream>
 #include <string>
 #include <chrono>
 #include <thread>
 #include <cstring>
+#include <cstdio>
 #include <ctime>
+#include <algorithm>
 #include <fcntl.h>   // Contains file controls like O_RDWR
 #include <errno.h>   // Error integer and strerror() function
 #include <termios.h> // Contains POSIX terminal control definitions
@@ -28,7 +29,7 @@ namespace sm
     // Create a new Serial manager and search for the target device
     //
     // Searches for devices at the path with the following format:
-    // '/dev/ACM#', where '#' is replaced with an integer between p_min and p_max
+    // '/dev/ttyACM#', where '#' is replaced with an integer between p_min and p_max
     //
     // Params
     // p_min - Minimum index when searching for devices
@@ -36,9 +37,9 @@ namespace sm
     // s_max - Maximum amount of time (in seconds) to search for the target device
     // r_max - Maximum number of times to retry the search
     // tdm - Expected initial response when connecting to device for target confirmation
-    Serial_Manager::Serial_Manager(int p_min = 0, int p_max = 10, int s_max = 30, int r_max = 3, std::string tdm = "CAN init ok!")
+    Serial_Manager::Serial_Manager(int p_min, int p_max, int s_max, int r_max, int b_max, std::string tdm, bool auto_find)
     {
-        serial_port = -1; // init to -1 because we haven't found device yet
+        serial_port = -1;
         serial_idx_min = p_min;
         serial_idx_max = p_max;
         search_time_max_seconds = s_max;
@@ -47,25 +48,16 @@ namespace sm
         message_start_char = '<';
         message_end_char = '>';
         message_tag_char_count = 2;
-        serial_buffer_size = 1024;
-        buffer_read_index = serial_buffer_size; // init to 64 to account starting empty previus_read_buf
+        serial_buffer_size = b_max * 2;
+        buffer_read_index = serial_buffer_size;
 
         close_message = "9999999999";
         previous_read_buf = new char[serial_buffer_size];
-
-        // Fill previous read buffer, fixes issue..but still a shitty process
         for (int i = 0; i < serial_buffer_size; i++)
-        {
             previous_read_buf[i] = '1';
-        }
 
-        // Setup logger for logfile
-        char log_filename[50];
-        time_t now;
-        std::time(&now);
-        strftime(log_filename, 50, "../logs/%m-%d-%Y %T.txt", localtime(&now));
-        logger.open(log_filename, std::ios_base::app); // append instead of overwrite
-        find_target_device_port(tdm);
+        if (auto_find)
+            find_target_device_port(tdm);
     };
 
     // ----- Public Methods ---------------------------
@@ -75,10 +67,8 @@ namespace sm
     {
         close(serial_port);
         current_connection_path = "";
-        serial_port = -1; // Set to -1 to indicate no connection
-
+        serial_port = -1;
         std::cout << "Connection closed.\n\n";
-        logger << "Connection closed.\n\n";
     };
 
     bool Serial_Manager::has_connection()
@@ -94,8 +84,6 @@ namespace sm
     void Serial_Manager::listen_connection()
     {
         std::cout << "Listening to connection...\n\n";
-        logger << "Listening to connection...\n\n";
-
         // Continue to read connection while connection is open
         // A close request will set serial_port to -1 and break this loop
         while (serial_port >= 0)
@@ -106,7 +94,7 @@ namespace sm
 
             // Read incoming data
             int n = read(serial_port, &read_buf, serial_buffer_size);
-            std::cout << "Size: " << n << "\n";
+
             // Less than 0 indicates error reading
             if (n < 0)
             {
@@ -157,109 +145,90 @@ namespace sm
         cfsetspeed(&tty, B115200);
     };
 
-    // Search for target device in range of paths
-    void Serial_Manager::find_target_device_port(std::string target_device_message)
+    // Search for target device in range of paths. No attempt limit; runs until device is found or cancel_check returns true.
+    // Prints elapsed time (MM:SS) on console; GUI shows elapsed via MainWindow timer.
+    void Serial_Manager::find_target_device_port(std::string target_device_message, std::function<bool()> cancel_check)
     {
-        int attempt = 0;
-        // Retry search multiple times with short delay between attempts
-        while (attempt < search_max_retries && serial_port < 0)
+        int serial_port_search_index = serial_idx_min;
+        time_t start_time = std::time(nullptr);
+        time_t last_printed = start_time;
+
+        while (serial_port < 0)
         {
-            char attempt_status[60];
-            sprintf(attempt_status, "Searching for port target device is using. Attempt %d/%d\n", attempt + 1, search_max_retries);
-            std::cout << attempt_status;
-            logger << attempt_status;
-
-            int serial_port_search_index = serial_idx_min;
-            int start_time = std::time(nullptr); // Create timestamp at time of search start
-
-            // Loop through ports to find target device
-            while (serial_port < 0 && (std::time(nullptr) - start_time + 1 <= search_time_max_seconds))
-            {
-
-                // Format path to device
-                sprintf(str_serial_port, "/dev/ttyACM%d", serial_port_search_index);
-                // Try to open connection at port
-                serial_port = open(str_serial_port, O_RDWR);
-
-                // Check open result
-                // serial_port than 0 indicates no device or error connecting
-                if (serial_port < 0)
-                {
-                    // Ignore this error, indicates no device found
-                    if (errno != 2)
-                    {
-                        logger << "Error " << errno << " from open: " << strerror(errno) << "\n";
-                    }
-
-                    cycle_ports(serial_port_search_index);
-                    continue;
+            if (cancel_check && cancel_check()) {
+                if (serial_port >= 0) {
+                    close(serial_port);
+                    serial_port = -1;
                 }
-
-                // Device was found, open connection and check for target_message
-                sleep(start_delay); // Delay to allow connection to open
-                struct termios tty;
-
-                // Config connection, must get attr first, and check for error
-                if (tcgetattr(serial_port, &tty) != 0)
-                {
-                    logger << "Error " << errno << " from tcgetattr: " << strerror(errno) << "\n";
-                    cycle_ports(serial_port_search_index);
-                    continue;
-                }
-
-                // Apply custom config and save tty settings, and check for error
-                config_serial(tty);
-                if (tcsetattr(serial_port, TCSANOW, &tty) != 0)
-                {
-                    printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
-                    cycle_ports(serial_port_search_index);
-                    continue;
-                }
-
-                // Allocate memory for read buffer
-                char read_buf[target_device_message.length()];
-                int n = read(serial_port, &read_buf, sizeof(read_buf));
-
-                // Less than 0 indicates error reading
-                if (n < 0)
-                {
-                    printf("Error reading: %s", strerror(errno));
-                }
-
-                // Convert response buffer to string
-                std::string read_string(read_buf, target_device_message.length());
-                // If expected message is not received from device,
-                if (!target_device_message.compare(read_string) == 0)
-                {
-                    std::cout << "\nDid not receive target message\n";
-                    std::cout << "Received: " << read_string << "\n";
-                    close_connection();
-                    cycle_ports(serial_port_search_index);
-                }
-            }
-
-            // If max time is reached and device has still not been found
-            if (std::time(nullptr) - start_time + 1 > search_time_max_seconds && serial_port < 0)
-            {
-                std::cout << "Search Ended: Max time of " << search_time_max_seconds << " seconds was reached.\n\n";
-                logger << "Search Ended: Max time of " << search_time_max_seconds << " seconds was reached.\n";
-            }
-
-            if (serial_port >= 0)
-            {
-                std::cout << "\nTarget device found at '" << str_serial_port << "'\n";
-                logger << "\nTarget device found at '" << str_serial_port << "'\n";
-                current_connection_path = str_serial_port;
-                // allow serial connection to start before reading
-                sleep(2);
                 return;
             }
-
-            close_connection();
-            if (++attempt < search_max_retries)
+            time_t now = std::time(nullptr);
+            time_t elapsed = now - start_time;
+            if (now - last_printed >= 1)
             {
-                sleep(5); // pause to allow arduino to settle?
+                last_printed = now;
+                printf("\rSearching for device... elapsed %ld:%02ld    ", elapsed / 60, elapsed % 60);
+                fflush(stdout);
             }
+
+            if (cancel_check && cancel_check()) {
+                if (serial_port >= 0) { close(serial_port); serial_port = -1; }
+                return;
+            }
+            sprintf(str_serial_port, "/dev/ttyACM%d", serial_port_search_index);
+            serial_port = open(str_serial_port, O_RDWR);
+
+            if (serial_port < 0)
+            {
+                if (errno != 2) { /* log open error */ }
+                cycle_ports(serial_port_search_index);
+                continue;
+            }
+
+            sleep(start_delay);
+            struct termios tty;
+
+            if (tcgetattr(serial_port, &tty) != 0)
+            {
+                close(serial_port);
+                serial_port = -1;
+                cycle_ports(serial_port_search_index);
+                continue;
+            }
+
+            config_serial(tty);
+            if (tcsetattr(serial_port, TCSANOW, &tty) != 0)
+            {
+                printf("Error %i from tcsetattr: %s\n", errno, strerror(errno));
+                close(serial_port);
+                serial_port = -1;
+                cycle_ports(serial_port_search_index);
+                continue;
+            }
+
+            char read_buf[64];
+            size_t to_read = std::min(target_device_message.length(), (size_t)64);
+            int n = read(serial_port, read_buf, to_read);
+
+            if (n < 0)
+            {
+                printf("Error reading: %s", strerror(errno));
+            }
+
+            std::string read_string(read_buf, n > 0 ? (size_t)n : 0);
+            if (!target_device_message.compare(read_string) == 0)
+            {
+                std::cout << "\nDid not receive target message\n";
+                std::cout << "Received: " << read_string << "\n";
+                close_connection();
+                cycle_ports(serial_port_search_index);
+                continue;
+            }
+
+            std::cout << "\nTarget device found at '" << str_serial_port << "'\n";
+            current_connection_path = str_serial_port;
+            sleep(2);
+            return;
         }
     };
 
@@ -291,7 +260,6 @@ namespace sm
             else if (current_count > 0)
             {
                 std::cout << "Partial Found - Bad data!\n";
-                logger << "Partial Found - Bad data!\n";
                 return -1;
             }
 
@@ -322,15 +290,12 @@ namespace sm
 
     int Serial_Manager::process_message(char *buffer, int start_index, int end_index)
     {
-
         int buffer_size = end_index - start_index;
 
-        // Get message
-        char message[buffer_size];
-        strncpy(message, buffer + start_index, buffer_size);
-        message[buffer_size] = 0;
-        std::cout << "Message: " << message << "\n";
-        logger << "Message: " << message << "\n";
+        // Get message (null-terminate for C string ops)
+        std::vector<char> msg_buf(buffer_size + 1, 0);
+        strncpy(msg_buf.data(), buffer + start_index, buffer_size);
+        std::string message(msg_buf.data());
 
         // Clear message from buffer to avoid repeat reads of same message
         int start = start_index - message_tag_char_count;
@@ -340,13 +305,28 @@ namespace sm
             buffer[i] = '1';
         }
 
-        if (strcmp(message, close_message) == 0)
+        if (message == close_message)
         {
             return CLOSE_CONNECTION;
         }
 
-        // Set starting index for next read
-        // Subtract buffer size to account for multiple reads
+        // Parse standardized CAN format
+        can::CanMessage can_msg;
+        if (can::parse_message(message, can_msg))
+        {
+            if (can_message_callback_)
+                can_message_callback_(can_msg);
+            else
+            {
+                message_group_.add(can_msg);
+                std::cout << message_group_.summary_for_id(can_msg.id) << "\n";
+            }
+        }
+        else
+        {
+            if (!can_message_callback_) std::cout << "Raw: " << message << "\n";
+        }
+
         buffer_read_index = end - serial_buffer_size;
 
         return SUCCESS_PROCESSING;
@@ -365,41 +345,36 @@ namespace sm
         // Debugging only
         // logger << print_index_position(buffer_read_index);
 
-        // Save data to log file before any editing is done
-        // std::cout << "- " << temp_buf;
-        logger << "- " << temp_buf;
-
         int i = buffer_read_index;
         while (i < (temp_buffer_size))
         {
             int start_index = find_tag(temp_buf, temp_buffer_size, i, message_start_char, message_tag_char_count);
-
             // Could not find message start tag
             if (start_index == -1)
             {
                 continue;
             }
+
             int end_index = find_tag(temp_buf, temp_buffer_size, i, message_end_char, message_tag_char_count);
             // Could not find message end tag
             if (end_index == -1)
             {
                 continue;
             }
-            // Process text between tags
 
+            // Process text between tags
             int message_result = process_message(temp_buf, start_index, end_index);
+
             if (message_result == ERROR_PROCESSING)
             {
-                char error_message[50];
-                sprintf(error_message, "Error processing message between index %d and %d.\n", start_index, end_index);
-                std::cout << error_message;
-                logger << error_message;
+                std::cout << "Error processing message between index" << start_index << "and" << end_index << "\n";
+                // Return 0 to stop reading at this point and will try again on next read
+                // Could cause issues if bad chars are not removed from buffer
                 return 0;
             }
             if (message_result == CLOSE_CONNECTION)
             {
                 std::cout << "\nClose connection request received.\n";
-                logger << "\nClose connection request received.\n";
                 close_connection();
                 return 0;
             }
